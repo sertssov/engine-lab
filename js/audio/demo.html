@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Engine Lab — audio demo</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;font:14px/1.4 system-ui,sans-serif;background:#0b0f14;color:#cfe3f5;padding:12px;max-width:640px;margin:auto}
+  h1{font-size:18px;margin:4px 0 10px;color:#7fd1ff}
+  .row{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .row label{width:92px;color:#8aa4bb}
+  .row input[type=range]{flex:1}
+  .row output{width:70px;text-align:right;font-variant-numeric:tabular-nums}
+  select,button{background:#16212d;color:#cfe3f5;border:1px solid #2a3b4d;border-radius:8px;padding:9px 12px;font:inherit}
+  button:active{background:#22384e}
+  button.big{background:#0f6fb0;border-color:#1b94e0;font-weight:600}
+  button.danger{background:#7a1f1f;border-color:#b33}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  canvas{width:100%;height:90px;background:#05080b;border-radius:8px;margin-top:6px}
+  .mono{font-family:ui-monospace,monospace;color:#8aa4bb;font-size:12px}
+  .chk{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0}
+</style></head>
+<body>
+<h1>Engine Lab · audio demo</h1>
+<div class="btns"><button class="big" id="start">▶ Включить звук</button>
+  <select id="engine"></select></div>
+<div class="row"><label>RPM</label><input id="rpm" type="range" min="0" max="8000" value="900" step="10"><output id="rpmO"></output></div>
+<div class="row"><label>Газ</label><input id="thr" type="range" min="0" max="1" value="0" step="0.01"><output id="thrO"></output></div>
+<div class="row"><label>Наддув, бар</label><input id="boost" type="range" min="0" max="2" value="0" step="0.01"><output id="boostO"></output></div>
+<div class="row"><label>Скорость</label><input id="spd" type="range" min="0" max="300" value="0" step="1"><output id="spdO"></output></div>
+<div class="row"><label>Громкость</label><input id="vol" type="range" min="0" max="1" value="0.8" step="0.01"><output id="volO"></output></div>
+<div class="chk">
+  <label><input type="checkbox" id="auto"> авто-газ (зависит от RPM слайдера)</label>
+  <label><input type="checkbox" id="knock"> детонация</label>
+  <label><input type="checkbox" id="limiter"> отсечка</label>
+  <label><input type="checkbox" id="slip"> пробуксовка</label>
+  <label><input type="checkbox" id="cold"> холодный</label>
+</div>
+<div class="btns">
+  <button id="sweep">Разгон 1000→redline</button>
+  <button id="lift">Сброс газа</button>
+  <button data-ev="shift">Shift</button>
+  <button data-ev="blowoff">Blow-off</button>
+  <button data-ev="backfire">Backfire</button>
+  <button data-ev="limiter">Limiter</button>
+  <button id="fail" class="danger">💥 Failure</button>
+  <button id="repair">🔧 Repair</button>
+</div>
+<canvas id="cv" width="640" height="90"></canvas>
+<div class="mono" id="info">нажми «Включить звук» (нужен жест пользователя)</div>
+<script type="module">
+import { createAudio } from './audio.js';
+const ENGINES = {
+  'I4 turbo (бенз., CNCD-like)': { layout:'I4', cylinders:4, bankAngleDeg:0, firingOrder:[1,3,4,2], aspiration:'turbo', isDiesel:false, idleRpm:850, redlineRpm:6500, limiterRpm:6800, stockBoostBar:0.9, maxSafeBoostBar:1.4, turbo:{maxBoostBar:1.6}, torqueCurve:[[1500,300],[4000,350],[6500,300]] },
+  'I4 NA': { layout:'I4', cylinders:4, bankAngleDeg:0, firingOrder:[1,3,4,2], aspiration:'na', isDiesel:false, idleRpm:800, redlineRpm:7000, limiterRpm:7200, torqueCurve:[[1500,150],[4500,200],[7000,180]] },
+  'V6 NA': { layout:'V6', cylinders:6, bankAngleDeg:60, firingOrder:[1,4,2,5,3,6], aspiration:'na', isDiesel:false, idleRpm:750, redlineRpm:7000, limiterRpm:7200, torqueCurve:[[1500,250],[4500,320],[7000,280]] },
+  'V6 diesel (2.5 TDI)': { layout:'V6', cylinders:6, bankAngleDeg:90, firingOrder:[1,4,3,6,2,5], aspiration:'turbo', isDiesel:true, idleRpm:750, redlineRpm:4500, limiterRpm:4800, stockBoostBar:0.8, maxSafeBoostBar:1.2, turbo:{maxBoostBar:1.3}, torqueCurve:[[1500,300],[2000,370],[4000,300]] },
+  'V8 supercharged (4.2 SC)': { layout:'V8', cylinders:8, bankAngleDeg:90, firingOrder:[1,5,4,2,6,3,7,8], aspiration:'supercharger', isDiesel:false, idleRpm:650, redlineRpm:6200, limiterRpm:6400, stockBoostBar:0.7, maxSafeBoostBar:1.0, supercharger:{}, torqueCurve:[[1500,400],[3500,560],[6000,480]] },
+  'V8 NA': { layout:'V8', cylinders:8, bankAngleDeg:90, firingOrder:[1,8,4,3,6,5,7,2], aspiration:'na', isDiesel:false, idleRpm:700, redlineRpm:6500, limiterRpm:6700, torqueCurve:[[1500,380],[4500,450],[6500,400]] },
+};
+const $ = (id) => document.getElementById(id);
+const audio = createAudio();
+let def = null;
+const sel = $('engine');
+for (const k of Object.keys(ENGINES)) sel.add(new Option(k, k));
+function pickEngine() { def = ENGINES[sel.value]; audio.setEngine(def); $('rpm').max = Math.round(def.limiterRpm + 600); if (+$('rpm').value < def.idleRpm) $('rpm').value = def.idleRpm; }
+sel.onchange = pickEngine; pickEngine();
+
+const S = { dead:false, sweep:null };
+$('start').onclick = async () => { await audio.start(); $('start').textContent = '🔊 Звук включён'; };
+$('vol').oninput = () => audio.setVolume(+$('vol').value);
+for (const b of document.querySelectorAll('[data-ev]')) b.onclick = () => { audio.start(); audio.event(b.dataset.ev, state()); };
+$('fail').onclick = () => { audio.start(); S.dead = true; const s = state(); s.failure = { code: 'rod_bearing' }; audio.event('failure', s); };
+$('repair').onclick = () => { S.dead = false; audio.event('repair', state()); };
+$('sweep').onclick = () => { audio.start(); S.sweep = { t0: performance.now() }; $('thr').value = 1; };
+$('lift').onclick = () => { S.sweep = null; $('thr').value = 0; audio.event('blowoff', state()); };
+
+let rpmSmooth = 900, lastT = performance.now();
+function state() {
+  const rpm = S.dead ? Math.max(0, rpmSmooth) : rpmSmooth, thr = +$('thr').value;
+  const peak = Math.max(...def.torqueCurve.map(p => p[1]));
+  return {
+    rpm: S.dead ? 0 : rpm, throttle: thr, torqueNm: S.dead ? 0 : thr * peak, boostBar: S.dead ? 0 : +$('boost').value,
+    speedKmh: +$('spd').value, limiter: $('limiter').checked || (!S.dead && rpm >= def.limiterRpm - 20 && thr > 0.5),
+    knock: $('knock').checked, knockLevel: $('knock').checked ? 0.8 : 0, slip: $('slip').checked, slipRatio: 0.3,
+    coolantC: $('cold').checked ? 40 : 90, egtC: thr < 0.05 ? 750 : 600, shifting: false, dead: S.dead,
+    damage: { cyl: [], bearings: 0, turbo: 0 }, massKg: 1500,
+  };
+}
+function loop(now) {
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  if (S.sweep) {
+    const k = Math.min(1, (now - S.sweep.t0) / 5000);
+    $('rpm').value = Math.round(1000 + k * (def.limiterRpm - 1000));
+    $('boost').value = def.turbo || def.supercharger ? (Math.min(1, k * 2.5) * (def.maxSafeBoostBar || 1) * 0.9).toFixed(2) : 0;
+    if (k >= 1) { /* hold on limiter */ }
+  }
+  if ($('auto').checked && !S.sweep) { const r = +$('rpm').value; $('thr').value = r > def.idleRpm * 1.5 ? 0.8 : 0.05; }
+  rpmSmooth += (+$('rpm').value - rpmSmooth) * Math.min(1, dt * 8);
+  for (const id of ['rpm','thr','boost','spd','vol']) $(id + 'O').textContent = (+$(id).value).toFixed(id === 'rpm' || id === 'spd' ? 0 : 2);
+  const st = state(); audio.update(st, dt);
+  const an = audio.getAnalyser();
+  const cv = $('cv'), g = cv.getContext('2d'); g.fillStyle = '#05080b'; g.fillRect(0, 0, cv.width, cv.height);
+  if (an) { const a = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(a); g.fillStyle = '#2aa6ff'; const n = 220; for (let i = 0; i < n; i++) { const h = a[i] / 255 * cv.height; g.fillRect(i * cv.width / n, cv.height - h, cv.width / n - 1, h); } }
+  $('info').textContent = 'mode: ' + audio.mode + ' · ctx: ' + (audio.context ? audio.context.state : '-') + ' · firing Hz: ' + (st.rpm / 60 * def.cylinders / 2).toFixed(1);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__audio = audio; window.__setDead = (v) => { S.dead = v; };
+</script></body></html>

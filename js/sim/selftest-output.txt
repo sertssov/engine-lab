@@ -1,0 +1,39 @@
+┌─────────┬─────────┬────────┬───────┬───────┬────────┬───────┬───────┬──────────┬─────────┬────────┬──────┐
+│ (index) │ engine  │ hpReal │ hpSim │ hpRpm │ nmReal │ nmSim │ nmRpm │ z100Real │ z100Sim │ maxDmg │ ok   │
+├─────────┼─────────┼────────┼───────┼───────┼────────┼───────┼───────┼──────────┼─────────┼────────┼──────┤
+│ 0       │ 'CNCD'  │ 225    │ 225.4 │ 5200  │ 350    │ 350   │ 4500  │ 6.5      │ 6.73    │ 0      │ true │
+│ 1       │ 'AWT'   │ 150    │ 150.2 │ 5700  │ 210    │ 210   │ 4600  │ 9        │ 9.57    │ 0      │ true │
+│ 2       │ 'AKE'   │ 180    │ 180   │ 4000  │ 370    │ 370   │ 3000  │ 8.9      │ 9.68    │ 0      │ true │
+│ 3       │ 'AJ34S' │ 390    │ 389.7 │ 5750  │ 550    │ 549.7 │ 3550  │ 7.6      │ 7.34    │ 0      │ true │
+└─────────┴─────────┴────────┴───────┴───────┴────────┴───────┴───────┴──────────┴─────────┴────────┴──────┘
+[CNCD] boost 1.6 bar + timing +8° on 98, WOT dyno -> piston_melt | Цилиндр 4: оплавился поршень | Cylinder 4 melted piston (t=6.1s)
+   Бедная смесь (λ 0.82) и EGT 1115 °C расплавили поршень 4-го цилиндра. Форсункам не хватило производительности или топливо слишком горячее.
+[AWT] methanol on stock injectors, boost 1.05 -> piston_melt | Цилиндр 3: оплавился поршень | Cylinder 3 melted piston (t=3.3s)
+   Бедная смесь (λ 1.30) и EGT 819 °C расплавили поршень 3-го цилиндра. Форсункам не хватило производительности или топливо слишком горячее.
+[AKE] boost/fuel 1.7 bar tune, timing +4° -> gearbox_overload | Коробка разбита: срезаны зубья 4-й передачи | Gearbox destroyed: gear 4 teeth sheared (t=3.5s)
+   Момент на входе выше допустимого для коробки. Шестерни 4-й передачи не выдержали.
+[AJ34S] money shift 3rd→2nd at redline (manual) -> rod_block | Блок пробит! Шатун 8-го цилиндра вылетел наружу | Block breached: cylinder 8 rod through the block (t=0.4s)
+   На 8772 об/мин шатун 8-го цилиндра оборвался и пробил стенку блока. Это кулак дружбы.
+[AWT] 95 km/h, slam down to 1st -> gearbox_destroyed | Коробка уничтожена — привод потерян на всех передачах
+[CNCD] stock, oil cooler OFF, 12×20 s WOT on limiter: survived coolant 82 oil 94 EGT 394
+[AWT] stock, oil cooler OFF, 12×20 s WOT on limiter: survived coolant 83 oil 98 EGT 396
+[AKE] stock, oil cooler OFF, 12×20 s WOT on limiter: survived coolant 82 oil 92 EGT 182
+[AJ34S] stock, oil cooler OFF, 12×20 s WOT on limiter: survived coolant 82 oil 95 EGT 396
+[CNCD] LC launch 0-100 6.47 s, then 3 min flat out: Vmax 243 km/h, coolant 98 oil 114 (4.2 bar) EGT 816 -> OK
+[AWT] LC launch 0-100 9.28 s, then 3 min flat out: Vmax 219 km/h, coolant 102 oil 122 (3.8 bar) EGT 848 -> OK
+[AKE] LC launch 0-100 9.32 s, then 3 min flat out: Vmax 214 km/h, coolant 89 oil 106 (4.6 bar) EGT 646 -> OK
+[AJ34S] LC launch 0-100 7.19 s, then 3 min flat out: Vmax 225 km/h, coolant 96 oil 113 (4.3 bar) EGT 836 -> OK
+[CNCD] stock parts neutral (golden 225.4 hp / 350 Nm): OK
+[AWT] stock parts neutral (golden 150.2 hp / 210 Nm): OK
+[AKE] stock parts neutral (golden 180 hp / 370 Nm): OK
+[AJ34S] stock parts neutral (golden 389.7 hp / 549.7 Nm): OK
+[CNCD] stage 1 ECU: 250 hp; stage 2 (IS38+IC+DP+ECU): 316 hp / 462 Nm @ 6250/4500, invested 335000 ₽, 6 pulls: survived -> OK
+[AWT] K04+stage1: 202 hp. GT2871R @1.5 bar, STOCK internals, 12 pulls: DIED -> rod_block; with forged rods+pistons+ARP+clutch: 320 hp, survived (max damage 0.00) -> OK
+[AWT] GT2871R @1.5 bar, forged pistons + ARP but STOCK rods, 12 pulls: DIED -> rod_block | Блок пробит! Шатун 4-го цилиндра вылетел наружу -> OK
+[AWT] boost @2800 rpm stock 0.74 vs GT28 0.61; hp 150 vs 226; IAT 48 vs FMIC 32 °C; A/C off +1.1 hp -> OK
+[parts] no injectors -> engine won't run: OK ("Нет форсунок — двигатель не запустится"); no alternator -> dead battery: OK; live pulley swap on AJ34S: 419 hp -> OK
+[AWT] 20 launches: stock clutch wear 0.58 vs Sachs 0.21 -> OK
+[AWT] 1.5 bar on STOCK 270 cc injectors (lean): DIED -> piston_melt -> OK
+[parts] invested 45000 ₽, repair (rods dead + pistons half) 70000 ₽ {"rods":35000,"pistons":35000} -> OK
+165 parts in 24 slots
+SELFTEST OK

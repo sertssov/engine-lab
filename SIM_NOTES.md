@@ -1,0 +1,11 @@
+# Sim notes for UI/renderer (from physics helper)
+- step(dt) accepts any dt up to 0.1 s (internal 0.5 ms substeps).
+- gearUp/gearDown are edges. In manual mode a money-shift kills the engine or gearbox.
+- Dyno: a pull starts when throttle > 0.95; changing mode resets speed and puts the box in N. Launch = full throttle + brake/clutch, release brake.
+- NLS works at throttle > 0.8. boostTarget default def.stockBoostBar, slider 0..(turbo|supercharger).maxBoostBar*1.3. For a diesel, ignitionOffsetDeg shifts injection timing.
+- A diesel on non-DIESEL fuel kills the pump; a petrol engine on DIESEL stalls. Oil cooler default ON.
+- dead until repair() (gearbox too). powerHp is metric PS; boostBar is gauge pressure (negative = vacuum). state.massKg = body + 75 kg driver.
+- New state: warnings[{textRu,textEn,level,cyl?}], iatC, smoke, dynoPrevCurve, dynoPeak{hp,hpRpm,nm,nmRpm}, launchActive, zeroTo100, damage.pump.
+- New def fields: code, family, generation, carEn, realSpec, sources, cylBank[], timingKind 'injection' + injectionTimingMap (diesel), gearbox.type DCT/manual/TC.
+- Exports: FUEL_INFO (physics.js), getEngine(id) (engines.js).
+- Failure codes: ring_land, piston_holed, piston_melt, exh_valve_burn, valves_bent, rod_block, rod_bent, bearing_spun, head_gasket, turbo_overspeed, turbo_egt, sc_fail, gearbox_overload, gearbox_destroyed, vp44_pump. failure.cyl is 0-based.

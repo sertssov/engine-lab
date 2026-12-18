@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Engine Lab — 3D demo</title>
+<style>
+html,body{margin:0;height:100%;background:#06090c;color:#cfe3ee;font:13px/1.3 Inter,system-ui,sans-serif}
+#view{position:fixed;inset:0}
+#ui{position:fixed;left:8px;right:8px;top:8px;display:flex;flex-wrap:wrap;gap:6px;z-index:2}
+button{background:#121a21;color:#cfe3ee;border:1px solid #2a3b47;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+button.on{border-color:#3cc8e6;color:#fff;background:#163040}
+#hud{position:fixed;left:8px;bottom:8px;font-family:ui-monospace,monospace;background:#0b1117cc;padding:6px 8px;border-radius:6px;border:1px solid #1d2b35;z-index:2}
+</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three.module.js","three/addons/":"../../vendor/addons/"}}</script>
+</head><body>
+<div id="view"></div>
+<div id="ui"></div>
+<div id="hud"></div>
+<script type="module">
+import { createEngineView } from './engine3d.js';
+import { ENGINES } from '../sim/engines.js';
+const q = new URLSearchParams(location.search);
+const view = createEngineView(document.getElementById('view'), { adaptive: q.get('adaptive') !== '0', preserveDrawingBuffer: q.has('shot'), autoRotate: q.get('rotate') !== '0' });
+window.__view = view;
+let def = ENGINES.find(e => e.id === q.get('engine')) || ENGINES[0];
+view.setEngine(def);
+if (q.get('view')) view.setView(q.get('view'));
+const ui = document.getElementById('ui'), hud = document.getElementById('hud');
+function btn(label, fn, group) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { fn(); if (group) { ui.querySelectorAll('[data-g=' + group + ']').forEach(x => x.classList.remove('on')); b.classList.add('on'); } }; if (group) b.dataset.g = group; ui.appendChild(b); return b; }
+ENGINES.forEach(e => { const b = btn(e.code || e.id, () => { def = e; view.setEngine(e); if (defaultParts) view.setParts(defaultParts(e.id), PARTS); repair(); pdmg = {}; }, 'eng'); if (e === def) b.classList.add('on'); });
+['cutaway', 'full', 'xray'].forEach(v => { const b = btn(v, () => view.setView(v), 'view'); if (v === (q.get('view') || 'cutaway')) b.classList.add('on'); });
+let fail = null; let dmg = 0;
+const fails = ['piston_holed', 'rod_block', 'gearbox_destroyed', 'turbo_overspeed', 'head_gasket'];
+fails.forEach(f => btn('💥 ' + f, () => { fail = { code: f, titleRu: f, titleEn: f, cyl: f.includes('gear') || f.includes('turbo') ? undefined : 2 }; }));
+btn('🔧 repair', () => repair());
+btn('damage cyl3', () => { dmg = dmg ? 0 : 0.8; });
+// swappable parts: mock list until js/sim/parts.js lands (then its PARTS/defaultParts are used)
+const MOCK = [
+  { id: 'turbo_big', slot: 'turbo', visual: { kind: 'turbo', size: 1.45, finish: 'blue_anodized' } },
+  { id: 'ic_fmic', slot: 'intercooler', visual: { kind: 'intercooler', variant: 'fmic', size: 1.3 } },
+  { id: 'intake_cone', slot: 'intake', visual: { kind: 'cone', finish: 'red' } },
+  { id: 'pistons_forged', slot: 'pistons', visual: { kind: 'pistons', finish: 'forged' } },
+  { id: 'rods_forged', slot: 'rods', visual: { kind: 'rods', finish: 'blue_anodized' } },
+  { id: 'none_acCompressor', slot: 'acCompressor', visual: { kind: 'none' } },
+  { id: 'exhaust_decat', slot: 'exhaust', visual: { kind: 'exhaust', variant: 'decat', finish: 'polished', size: 1.3 } },
+  { id: 'ign_r8', slot: 'ignition', visual: { kind: 'coils', variant: 'r8' } },
+  { id: 'em_tubular', slot: 'exhaustManifold', visual: { kind: 'exhaustManifold', variant: 'tubular', finish: 'polished' } },
+  { id: 'sc_big', slot: 'supercharger', visual: { kind: 'supercharger', size: 1.4, finish: 'polished' } },
+  { id: 'im_carbon', slot: 'intakeManifold', visual: { kind: 'intakeManifold', finish: 'carbon' } },
+];
+let PARTS = MOCK, defaultParts = null;
+try { const m = await import('../sim/parts.js'); if (m.PARTS) { PARTS = m.PARTS; defaultParts = m.defaultParts; } } catch (e) { console.log('parts.js not available yet, using mock'); }
+const PRESETS = {
+  cncd: { turbo: 'cncd_turbo_is38', intercooler: 'cncd_ic_wagner', downpipe: 'cncd_dp_hf', exhaust: 'cncd_exh_catback', intake: 'cncd_intake_carbon', ignition: 'cncd_ign_r8', pistons: 'cncd_pistons_forged', rods: 'cncd_rods_forged', acCompressor: 'none_acCompressor', ecu: 'cncd_ecu_s2' },
+  awt: { turbo: 'awt_turbo_gt28', intercooler: 'awt_ic_fmic', exhaustManifold: 'awt_manifold_tube', downpipe: 'awt_dp_3in', exhaust: 'awt_exh_3in', intake: 'intake_cone', ignition: 'awt_ign_r8', intakeManifold: 'awt_im_alu' },
+  ake: { turbo: 'ake_turbo_hybrid', intercooler: 'ake_ic_big', downpipe: 'ake_dp_free', exhaust: 'ake_exh_cb', intake: 'intake_cone', fuelPump: 'ake_pump_tuned' },
+  aj34s: { scPulley: 'aj_pulley_xs', supercharger: 'aj_sc_m122', exhaustManifold: 'aj_manifold_hdr', exhaust: 'aj_exh_cb', intake: 'intake_cone', ignition: 'aj_ign_up', acCompressor: 'none_acCompressor' },
+};
+function tunedMap() {
+  if (!defaultParts) { const m = {}; for (const p of MOCK) m[p.slot] = p.id; return m; }
+  const preset = q.get('preset') ? Object.fromEntries(q.get('preset').split(',').map(s => { const p = PARTS.find(x => x.id === s); return [p ? p.slot : '?', s]; })) : PRESETS[def.id] || {};
+  return { ...defaultParts(def.id), ...preset };
+}
+let pdmg = {};
+btn('⚙ stock parts', () => { view.setParts(defaultParts ? defaultParts(def.id) : {}, PARTS); pdmg = {}; });
+btn('⚙ tuned parts', () => view.setParts(tunedMap(), defaultParts ? PARTS : MOCK));
+btn('dmg turbo', () => { pdmg = pdmg.turbo ? {} : { turbo: 0.9, supercharger: 0.9 }; });
+view.onPartPick(slot => { console.log('pick', slot); view.highlightPart(slot); hud.dataset.pick = slot; });
+if (defaultParts) view.setParts(defaultParts(def.id), PARTS);
+if (q.get('parts') === 'tuned') view.setParts(tunedMap(), defaultParts ? PARTS : MOCK);
+if (q.get('hl')) view.highlightPart(q.get('hl'));
+if (q.get('dmgpart')) pdmg = { [q.get('dmgpart')]: 0.9 };
+function repair() { fail = null; dmg = 0; }
+// fake sim state
+const st = { t: 0, rpm: 900, crankAngleDeg: 0, throttle: 0, gear: 1, boostBar: 0, egtGlow: 0, damage: { cyl: [], bearings: 0, turbo: 0, gearbox: 0, headGasket: 0 }, dead: false, failure: null, events: [], smoke: 0 };
+const fixedRpm = q.has('rpm') ? +q.get('rpm') : null, fixedGlow = q.has('glow') ? +q.get('glow') : null;
+let last = performance.now(), T = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const now = performance.now(); const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  const ph = (T % 12) / 12; const sweep = ph < 0.6 ? ph / 0.6 : 1 - (ph - 0.6) / 0.4;
+  const red = def.redlineRpm || 6500;
+  st.t += dt;
+  st.dead = !!fail;
+  st.failure = fail;
+  st.rpm = st.dead ? Math.max(0, st.rpm - dt * 4000) : (fixedRpm ?? (def.idleRpm || 800) + sweep * (red - (def.idleRpm || 800)));
+  st.throttle = st.dead ? 0 : (ph < 0.6 ? 1 : 0.05);
+  st.crankAngleDeg = (st.crankAngleDeg + st.rpm * 6 * dt) % 720;
+  st.boostBar = def.aspiration === 'na' ? -0.5 : (def.stockBoostBar || 1) * Math.pow(sweep, 1.5) * (st.throttle > 0.5 ? 1 : 0.2);
+  st.egtGlow = fixedGlow ?? Math.max(0, Math.min(1, sweep * 1.1 * (st.throttle > 0.5 ? 1 : 0.6)));
+  st.gear = 1 + Math.floor(T / 4) % ((def.gearbox && def.gearbox.ratios.length) || 6);
+  st.damage.parts = pdmg;
+  st.damage.cyl = Array.from({ length: def.cylinders }, (_, i) => i === 2 ? dmg : 0);
+  st.smoke = def.isDiesel ? sweep * 0.5 * st.throttle : 0;
+  st.knock = !def.isDiesel && sweep > 0.92;
+  view.update(st, dt);
+  hud.textContent = (def.code || def.id) + ' ' + def.layout + '  rpm ' + st.rpm.toFixed(0) + '  egt ' + st.egtGlow.toFixed(2) + '  boost ' + st.boostBar.toFixed(2) + '  gear ' + st.gear + (st.dead ? '  DEAD' : '');
+}
+loop();
+if (q.get('fail')) setTimeout(() => { const f = q.get('fail'); fail = { code: f, cyl: f.includes('gear') || f.includes('turbo') ? undefined : 2 }; }, +(q.get('failAt') || 300));
+</script></body></html>

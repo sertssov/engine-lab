@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#18181a">
+<meta name="description" content="Engine Lab — браузерный симулятор двигателей: 3D-разрез, телеметрия, стенд, дорога, тюнинг и поломки.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Engine Lab">
+<title>Engine Lab — симулятор двигателей</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="tb-row tb-main">
+      <button class="brand" id="btnEngine" data-i18n-title="engine">
+        <span class="brand-mark"><svg viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="7" fill="#e07b2e"/><path d="M8 21a8 8 0 1 1 16 0" fill="none" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"/><path d="M16 21l5-6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+        <span class="eng-code" id="engCode">—</span><svg class="caret" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+      <select id="engineSelect" class="sr-only" aria-label="engine"></select>
+      <div class="tb-right">
+        <div class="vol"><button class="ib" id="btnMute" data-i18n-title="mute"></button><input type="range" id="volume" min="0" max="100" value="70" data-i18n-title="volume"></div>
+        <div class="seg seg-lang" id="langSeg"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div>
+        <button class="ib txt" id="btnView" data-i18n-title="view"><span id="viewLbl"></span></button>
+        <button class="ib" id="btnSetup" data-i18n-title="setup"></button>
+        <button class="ib txt reset" id="btnReset" data-i18n="reset"></button>
+      </div>
+    </div>
+    <div class="tb-row tb-status">
+      <span class="run-dot" id="runDot"></span><span class="run-lbl" id="runLbl"></span><span class="run-time" id="simTimerTxt">00:00</span>
+      <span class="fuel-used" id="fuelUsed">0.00 L</span>
+      <span class="tb-spacer"></span>
+      <span class="ind" id="indOil" title="oil"><svg viewBox="0 0 24 24"><path d="M3 10h5l2-2h3l1 1h3l4-2-4 7H8l-2-2H3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M20.5 13.5c0 1-.7 1.8-1.5 1.8s-1.5-.8-1.5-1.8c0-.9 1.5-2.6 1.5-2.6s1.5 1.7 1.5 2.6z" fill="currentColor"/></svg></span>
+      <span class="ind" id="indBatt" title="battery"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 7V5h3v2M14 7V5h3v2M6.5 13h3M14.5 13h3M16 11.5v3" stroke="currentColor" stroke-width="1.5"/></svg><b id="battV">12.6 V</b></span>
+      <button class="ib mini" id="btnSlow" data-i18n-title="slowmo">1×</button>
+      <button class="ib mini" id="btnPlay" data-i18n-title="pause"></button>
+    </div>
+  </header>
+
+  <main id="layout">
+    <section id="gaugePanel" class="panel gauge-panel">
+      <div class="big-gauges">
+        <div class="gauge big"><canvas id="gTach"></canvas>
+          <div class="gpm"><button id="limMinus" aria-label="limiter -">−</button><span class="gpm-txt" id="limTxt">LIM 6700</span><button id="limPlus" aria-label="limiter +">+</button></div></div>
+        <div class="gdiv"></div>
+        <div class="gauge big"><canvas id="gSpeed"></canvas>
+          <div class="gpm"><button id="massMinus" aria-label="mass -">−</button><span class="gpm-txt" id="massTxt">1500 kg</span><button id="massPlus" aria-label="mass +">+</button></div></div>
+      </div>
+      <div class="small-gauges">
+        <div class="gauge small"><canvas id="gBoost"></canvas></div>
+        <div class="gauge small"><canvas id="gOilP"></canvas></div>
+        <div class="gauge small"><canvas id="gOilT"></canvas></div>
+        <div class="gauge small"><canvas id="gEgt"></canvas></div>
+      </div>
+      <div class="readgrid" id="readgrid"></div>
+    </section>
+
+    <section id="viewPanel" class="panel view-panel">
+      <div id="view3d"></div>
+      <div class="hud hud-tl"><div class="hud-name" id="hudName"></div><div class="hud-car" id="hudCar"></div></div>
+      <div class="hud hud-tr"><span class="fault-chip" id="faultChip" hidden></span><span class="mode-badge" id="modeBadge"></span><span class="pause-badge" id="pauseBadge" data-i18n="paused"></span><span class="hud-chip launch" id="chipLaunch">LAUNCH</span></div>
+      <div class="pedal-bars" id="pedalBars">
+        <div class="pbar brake"><span class="pv" id="pvBrake">0%</span><div class="ptrack"><i id="pbBrake"></i><b id="pkBrake"></b></div></div>
+        <div class="pbar thr" id="thrBar"><span class="pv" id="pvThr">0%</span><div class="ptrack"><i id="pbThr"></i><b id="pkThr"></b></div></div>
+      </div>
+      <div class="hud hud-bl" id="hudHint" data-i18n="drag_hint"></div>
+      <div class="pull-card" id="pullCard"></div>
+      <button class="dead-banner" id="deadBanner"><span class="db-ico">!</span><span data-i18n="destroyed_banner"></span><b data-i18n="repair"></b></button>
+    </section>
+
+    <section id="tunePanel" class="panel">
+      <div class="tune-row">
+        <div class="tune-left">
+          <div class="pills">
+            <button class="pill fuel-pill" id="fuelPill"><span data-i18n="fuel"></span> <b id="fuelVal">98</b><svg viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+            <label class="pill tgl"><input type="checkbox" id="tOil"><span class="sw"></span><span data-i18n="oil_cooler"></span></label>
+            <label class="pill tgl"><input type="checkbox" id="tLaunch"><span class="sw"></span><span data-i18n="launch"></span></label>
+            <label class="pill tgl"><input type="checkbox" id="tNls"><span class="sw"></span><span data-i18n="nls"></span></label>
+          </div>
+          <div class="fuel-menu" id="fuelMenu"></div>
+          <div class="boost-ctl" id="boostCtl">
+            <div class="bc-lbl">BOOST<br>CONTROL</div>
+            <button class="lcd" id="boostLcd">
+              <span class="lcd-t">TARGET</span><span class="lcd-v" id="lcdTarget">1.00</span><span class="lcd-u" id="lcdUnit">bar</span>
+              <span class="lcd-r"><span><small>NOW</small><b id="lcdNow">0.00</b></span><span><small>PEAK</small><b id="lcdPeak">0.00</b></span></span>
+              <span class="lcd-bar" id="lcdBar"></span>
+            </button>
+            <div class="bc-btns"><button class="bc-b" data-d="-1">−</button><button class="bc-b plus" data-d="1">+</button></div>
+            <button class="bc-std" id="boostStd"><span class="std-leds"><i id="ledStd"></i>STD<i id="ledBov"></i>BOV</span><b>STD</b></button>
+          </div>
+        </div>
+        <div class="tune-right">
+          <div class="graph-card">
+            <div class="gc-h"><span class="lgd ps"><i></i><b id="lgHp">—</b></span><span class="lgd nm"><i></i><b id="lgNm">—</b></span><button class="gc-x" id="graphMode" data-i18n-title="units_graphs"></button></div>
+            <div class="graph-wrap"><canvas id="graph"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="fo-row">
+        <div class="fo"><div class="fo-h"><span data-i18n="firing"></span> <span class="fo-ang" id="foAng">0°</span></div><div class="firing" id="firing"></div></div>
+        <div class="split"><small>0–100</small><b id="t0100">—</b></div>
+        <div class="split"><small>100–200</small><b id="t100200">—</b></div>
+        <div class="split"><small id="distLbl">¼ mi</small><b id="tQuarter">—</b></div>
+      </div>
+    </section>
+
+    <section id="infoPanel" class="panel">
+      <div class="card result-card" id="resultCard"></div>
+      <div class="card accel-card" id="accelCard"></div>
+      <div class="card">
+        <div class="card-h"><span data-i18n="setup_ecu"></span><span class="card-note" id="ecuNote"></span></div>
+        <div class="stepper" id="stIgn">
+          <div class="st-l"><b id="ignLabel" data-i18n="ign_offset"></b><small id="ignHint"></small></div>
+          <button class="st-b" data-d="-1">−</button><div class="st-v" id="ignVal">0°</div><button class="st-b" data-d="1">+</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span data-i18n="setup"></span></div>
+        <div class="setup-grid" id="setupGrid">
+          <button data-setup="engine"><svg viewBox="0 0 24 24"><path d="M4 9h3l2-2h5l2 2h2v3h2v-2h1v6h-1v-2h-2v3h-3l-2 2H8l-2-2H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span data-i18n="setup_engine"></span></button>
+          <button data-setup="turbo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 5c2 3 2 4 0 7s-2 4 0 7M5 12c3-2 4-2 7 0s4 2 7 0" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span id="turboBtnLbl" data-i18n="setup_turbo"></span></button>
+          <button data-setup="gearbox"><svg viewBox="0 0 24 24"><path d="M6 5v14M12 5v14M18 5v7H6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="6" cy="5" r="1.6" fill="currentColor"/><circle cx="12" cy="5" r="1.6" fill="currentColor"/><circle cx="18" cy="5" r="1.6" fill="currentColor"/></svg><span data-i18n="setup_gearbox"></span></button>
+          <button data-setup="body"><svg viewBox="0 0 24 24"><path d="M3 15l2-5c.4-1 1-1.5 2-1.5h8c1 0 1.7.6 2.2 1.4L20 13h1v3h-2M5 16H3v-1M8 16h8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="6.5" cy="16.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="17.5" cy="16.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span data-i18n="setup_body"></span></button>
+          <button data-setup="wheels"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5" stroke="currentColor" stroke-width="1.2"/></svg><span data-i18n="setup_wheels"></span></button>
+          <button data-setup="ecu"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 15l3-4 2 2 3-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span data-i18n="setup_ecu"></span></button>
+          <button data-setup="units"><svg viewBox="0 0 24 24"><path d="M4 18h16M4 18V6M8 18v-3M12 18v-6M16 18v-9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="units_graphs"></span></button>
+          <button data-setup="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg><span data-i18n="how_break"></span></button>
+        </div>
+      </div>
+      <div class="card health-card" id="healthCard">
+        <div class="card-h"><span data-i18n="health"></span><span class="card-note" id="healthNote"></span></div>
+        <div class="health" id="health"></div>
+        <div class="hc-btns"><button class="btn primary" id="btnRepairAll"><span data-i18n="repair_all"></span></button><button class="btn" id="btnGarage"><span data-i18n="garage"></span></button></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="bottombar">
+    <div class="bb-row bb-modes">
+      <div class="seg mode-seg" id="modeSeg"><button data-mode="dyno" class="on" data-i18n="mode_dyno"></button><button data-mode="road" data-i18n="mode_road"></button></div>
+      <button class="bb-btn" id="btnRepairMode" data-i18n="mode_repair"></button>
+      <div class="seg am-seg" id="amSeg"><button data-am="a">A</button><button data-am="m">M</button></div>
+      <button class="stop-btn" id="btnStop"><span id="stopLbl" data-i18n="stop"></span></button>
+    </div>
+    <div class="bb-row bb-drive">
+      <button class="gbtn" id="btnGearDown" aria-label="gear down">−</button>
+      <div class="gear-disp" id="gearDisp"><b id="gearVal">N</b><small id="gearNext">→ 1</small></div>
+      <button class="gbtn" id="btnGearUp" aria-label="gear up">+</button>
+      <button class="pedal brake" id="btnBrake"><span class="pd-fill"></span><span class="pd-lbl" data-i18n="brake"></span></button>
+      <button class="pedal gas" id="btnGas"><span class="pd-fill"></span><span class="pd-lbl" data-i18n="gas"></span></button>
+    </div>
+  </footer>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<div id="modalRoot"></div>
+<div id="failFx"></div>
+<div id="vignette"></div>
+<div id="coach"></div>
+<div id="startOverlay">
+  <div class="so-inner">
+    <div class="so-logo"><svg viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="7" fill="#e07b2e"/><path d="M8 21a8 8 0 1 1 16 0" fill="none" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"/><path d="M16 21l5-6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+    <div class="so-title"><b>ENGINE</b>LAB</div>
+    <div class="so-sub" data-i18n="brand_sub"></div>
+    <button class="so-btn" id="startBtn"><span class="so-key"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span data-i18n="start_tap"></span></button>
+    <div class="so-hint" data-i18n="start_hint"></div>
+    <div class="so-keys" data-i18n="start_keys"></div>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

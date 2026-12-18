@@ -1,0 +1,11 @@
+# Reference material and dev artifacts (not part of the game)
+ref.mp4
+ref-frames/
+shots/
+audio-samples/
+
+# Logs, OS and tooling junk
+*.log
+.DS_Store
+Thumbs.db
+node_modules/
